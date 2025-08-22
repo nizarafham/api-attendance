@@ -6,7 +6,6 @@ export async function login(req, res) {
   try {
     const { email, password } = req.body;
 
-    // cari user berdasarkan email
     const { data: users, error } = await supabase
       .from("users")
       .select("*")
@@ -19,12 +18,9 @@ export async function login(req, res) {
     }
 
     const user = users[0];
-
-    // cek password hash
     const match = await bcrypt.compare(password, user.password_hash);
     if (!match) return res.status(401).json({ error: "Wrong password" });
 
-    // buat token
     const token = jwt.sign(
       { id: user.id, role: user.role },
       process.env.JWT_SECRET,
@@ -32,6 +28,31 @@ export async function login(req, res) {
     );
 
     res.json({ token, role: user.role });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+export async function register(req, res) {
+  try {
+    const { fullname, email, password, role } = req.body;
+
+    if (!["employee", "hr", "admin"].includes(role)) {
+      return res.status(400).json({ error: "Invalid role" });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const { data, error } = await supabase
+      .from("users")
+      .insert([
+        { fullname, email, password_hash: passwordHash, role }
+      ])
+      .select();
+
+    if (error) throw error;
+
+    res.json({ message: "User registered", user: data[0] });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
